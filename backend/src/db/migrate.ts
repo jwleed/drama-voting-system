@@ -71,6 +71,18 @@ CREATE TABLE IF NOT EXISTS sync_state (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- admin_nonces 테이블 (EIP-191 재생 공격 방지용, TTL 10분)
+CREATE TABLE IF NOT EXISTS admin_nonces (
+  nonce      VARCHAR(36) PRIMARY KEY,
+  address    VARCHAR(42) NOT NULL,
+  used       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMP NOT NULL DEFAULT (NOW() + INTERVAL '10 minutes')
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_nonces_expires
+  ON admin_nonces (expires_at);
+
 -- 인덱스
 CREATE INDEX IF NOT EXISTS idx_vote_cache_ranking
   ON vote_cache (avg_rating DESC, last_vote_at DESC);
