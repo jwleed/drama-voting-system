@@ -5,6 +5,7 @@ import app from "./app";
 import { checkDbConnection } from "./db/pool";
 import { migrate } from "./db/migrate";
 import { startListener } from "./services/listener";
+import { startScheduler } from "./services/scheduler";
 
 const PORT = parseInt(process.env.PORT || "4000", 10);
 
@@ -22,6 +23,9 @@ async function start() {
 
   // 블록체인 이벤트 리스너 시작 (RPC_URL 미설정 시 graceful skip)
   await startListener();
+
+  // 스케줄러 시작 (일일 스냅샷 + 시간별 Reconciliation)
+  startScheduler();
 
   app.listen(PORT, () => {
     console.log(`✅ 백엔드 서버 실행 중: http://localhost:${PORT}`);
