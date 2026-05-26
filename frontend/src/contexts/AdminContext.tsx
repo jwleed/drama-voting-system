@@ -26,6 +26,7 @@ export type AdminStatus =
 
 interface AdminContextValue {
   status: AdminStatus;
+  isOwner: boolean;
   authToken: string | null;
   errorMsg: string | null;
   checkAndSign: () => Promise<void>;
@@ -58,8 +59,9 @@ function clearToken() {
 }
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
-  const { status: walletStatus, address, provider } = useWallet();
+  const { status: walletStatus, address, provider, isCorrectNetwork } = useWallet();
   const [status, setStatus] = useState<AdminStatus>("idle");
+  const [isOwner, setIsOwner] = useState(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -71,6 +73,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       setStatus("authenticated");
     }
   }, []);
+
+  // Lightweight owner check — no signing, just contract.owner() read
+  useEffect(() => {
+    if (walletStatus !== "connected" || !isCorrectNetwork || !address || !provider) {
+      setIsOwner(false);
+      return;
+    }
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, DRAMA_VOTING_ABI, provider);
+    (contract.owner as () => Promise<string>)()
+      .then((owner) => setIsOwner(owner.toLowerCase() === address.toLowerCase()))
+      .catch(() => setIsOwner(false));
+  }, [walletStatus, isCorrectNetwork, address, provider]);
 
   // When wallet connects, auto-check if token expired → reset to idle
   useEffect(() => {
@@ -154,7 +168,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminContext.Provider
-      value={{ status, authToken, errorMsg, checkAndSign, signOut }}
+      value={{ status, isOwner, authToken, errorMsg, checkAndSign, signOut }}
     >
       {children}
     </AdminContext.Provider>

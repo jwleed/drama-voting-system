@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/contexts/WalletContext";
+import { useAdmin } from "@/contexts/AdminContext";
 import { shortAddress } from "@/lib/contract";
 import { useState } from "react";
 
@@ -10,6 +11,7 @@ export default function Header() {
   const pathname = usePathname();
   const { status, address, isCorrectNetwork, connect, disconnect, switchToSepolia } =
     useWallet();
+  const { isOwner } = useAdmin();
   const [showDropdown, setShowDropdown] = useState(false);
 
   const navItems = [
@@ -56,6 +58,15 @@ export default function Header() {
 
       {/* Wallet area */}
       <div className="flex items-center gap-2">
+        {isOwner && (
+          <Link
+            href="/admin"
+            className="flex items-center gap-1 px-3 py-2 rounded-lg bg-primary-container/40 text-on-primary-container text-label-lg font-semibold hover:bg-primary-container/60 transition-colors"
+          >
+            <span className="material-symbols-outlined text-base">admin_panel_settings</span>
+            <span className="hidden sm:inline">관리자</span>
+          </Link>
+        )}
         <NetworkBadge isCorrectNetwork={isCorrectNetwork} status={status} />
         <WalletButton
           status={status}
