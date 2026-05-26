@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+/* ── Design System: PRD Section 6 (Google Stitch) ─────────────────────────── */
+
+@theme {
+  /* Color tokens */
+  --color-background:                  #10131a;
+  --color-surface:                     #10131a;
+  --color-surface-dim:                 #10131a;
+  --color-surface-bright:              #363941;
+  --color-surface-container-lowest:    #0b0e15;
+  --color-surface-container-low:       #191b23;
+  --color-surface-container:           #1d2027;
+  --color-surface-container-high:      #272a31;
+  --color-surface-container-highest:   #32353c;
+  --color-surface-variant:             #32353c;
+  --color-on-surface:                  #e0e2ec;
+  --color-on-surface-variant:          #c4c6d0;
+  --color-on-background:               #e0e2ec;
+  --color-inverse-surface:             #e0e2ec;
+  --color-inverse-on-surface:          #2d3038;
+
+  --color-primary:                     #d8e2ff;
+  --color-primary-container:           #adc6ff;
+  --color-primary-fixed:               #d8e2ff;
+  --color-primary-fixed-dim:           #adc6ff;
+  --color-on-primary:                  #122f5f;
+  --color-on-primary-container:        #385283;
+  --color-on-primary-fixed:            #001a42;
+  --color-on-primary-fixed-variant:    #2c4677;
+  --color-inverse-primary:             #455e90;
+  --color-surface-tint:                #adc6ff;
+
+  --color-secondary:                   #adc6ff;
+  --color-secondary-container:         #0566d9;
+  --color-secondary-fixed:             #d8e2ff;
+  --color-secondary-fixed-dim:         #adc6ff;
+  --color-on-secondary:                #002e6a;
+  --color-on-secondary-container:      #e6ecff;
+  --color-on-secondary-fixed:          #001a42;
+  --color-on-secondary-fixed-variant:  #004395;
+
+  --color-tertiary:                    #ffe16c;
+  --color-tertiary-container:          #e8c400;
+  --color-tertiary-fixed:              #ffe16d;
+  --color-tertiary-fixed-dim:          #e9c400;
+  --color-on-tertiary:                 #3a3000;
+  --color-on-tertiary-container:       #625100;
+  --color-on-tertiary-fixed:           #221b00;
+  --color-on-tertiary-fixed-variant:   #544600;
+
+  --color-error:                       #ffb4ab;
+  --color-error-container:             #93000a;
+  --color-on-error:                    #690005;
+  --color-on-error-container:          #ffdad6;
+
+  --color-outline:                     #8e909a;
+  --color-outline-variant:             #44474f;
+
+  /* Border Radius */
+  --radius-DEFAULT: 0.25rem;
+  --radius-lg:      0.5rem;
+  --radius-xl:      0.75rem;
+  --radius-full:    9999px;
+
+  /* Font Family */
+  --font-sans: "Inter", sans-serif;
+
+  /* Font Sizes */
+  --font-size-display-lg:  48px;
+  --line-height-display-lg: 56px;
+  --font-size-headline-lg: 32px;
+  --line-height-headline-lg: 40px;
+  --font-size-headline-md: 24px;
+  --line-height-headline-md: 32px;
+  --font-size-body-lg:     18px;
+  --line-height-body-lg:   28px;
+  --font-size-body-md:     16px;
+  --line-height-body-md:   24px;
+  --font-size-label-lg:    14px;
+  --line-height-label-lg:  20px;
+  --font-size-label-sm:    12px;
+  --line-height-label-sm:  16px;
+}
+
+/* ── Base Styles ────────────────────────────────────────────────────────────── */
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  font-family: "Inter", sans-serif;
+  background-color: #10131a;
+  color: #e0e2ec;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Glass Card ────────────────────────────────────────────────────────────── */
+
+.glass-card {
+  background: rgba(29, 32, 39, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card:hover {
+  transform: translateY(-8px);
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(44, 48, 56, 0.8);
+}
+
+/* ── Shimmer ────────────────────────────────────────────────────────────────── */
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ── Hero gradient ──────────────────────────────────────────────────────────── */
+
+.hero-gradient {
+  background: radial-gradient(
+    circle at 50% -20%,
+    rgba(59, 130, 246, 0.15) 0%,
+    rgba(16, 19, 26, 0) 70%
+  );
+}
+
+/* ── Material Symbols ───────────────────────────────────────────────────────── */
+
+.material-symbols-outlined {
+  font-variation-settings:
+    "FILL" 0,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+  user-select: none;
+}
+
+.material-symbols-filled {
+  font-variation-settings:
+    "FILL" 1,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+}
