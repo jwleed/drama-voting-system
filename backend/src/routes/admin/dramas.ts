@@ -73,6 +73,49 @@ router.get("/dramas", requireAdmin, async (req: Request, res: Response) => {
   });
 });
 
+// GET /api/admin/dramas/:id — single drama detail (all statuses, for edit form)
+router.get("/dramas/:id", requireAdmin, async (req: Request, res: Response) => {
+  const id = parseInt(req.params.id as string, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       d.id, d.title, d.ott_platform, d.poster_ipfs_cid,
+       d.is_active, d.blockchain_status,
+       d.created_at, d.updated_at,
+       COALESCE(vc.avg_rating, 0.00) AS avg_rating,
+       COALESCE(vc.rating_count, 0)  AS rating_count
+     FROM dramas d
+     LEFT JOIN vote_cache vc ON d.id = vc.drama_id
+     WHERE d.id = $1`,
+    [id]
+  );
+
+  if (rows.length === 0) {
+    res.status(404).json({ error: "Drama not found" });
+    return;
+  }
+
+  const d = rows[0];
+  res.json({
+    id:               d.id,
+    title:            d.title,
+    ott_platform:     d.ott_platform,
+    ott_display_name: OTT_DISPLAY[d.ott_platform] ?? d.ott_platform,
+    poster_url:       posterUrl(d.poster_ipfs_cid),
+    poster_ipfs_cid:  d.poster_ipfs_cid,
+    avg_rating:       parseFloat(d.avg_rating),
+    rating_count:     Number(d.rating_count),
+    is_active:        d.is_active,
+    blockchain_status: d.blockchain_status,
+    created_at:       d.created_at,
+    updated_at:       d.updated_at,
+  });
+});
+
 // POST /api/admin/dramas
 router.post("/dramas", requireAdmin, async (req: Request, res: Response) => {
   const { title, ott_platform, poster_ipfs_cid } = req.body;

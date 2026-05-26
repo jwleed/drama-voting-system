@@ -178,3 +178,87 @@ export async function fetchAdminNonce(address: string): Promise<{ nonce: string;
   if (!res.ok) throw new Error("Failed to get nonce");
   return res.json() as Promise<{ nonce: string; timestamp: number }>;
 }
+
+export interface AdminDramaDetail extends AdminDrama {
+  poster_ipfs_cid: string | null;
+  updated_at: string;
+}
+
+export async function fetchAdminDramaDetail(
+  token: string,
+  id: number | string
+): Promise<AdminDramaDetail> {
+  return fetchJsonAdmin<AdminDramaDetail>(`${API_BASE}/api/admin/dramas/${id}`, token);
+}
+
+export async function uploadPoster(
+  token: string,
+  file: File
+): Promise<{ cid: string; url: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API_BASE}/api/admin/upload/poster`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `Upload failed (${res.status})`);
+  }
+  return res.json() as Promise<{ cid: string; url: string }>;
+}
+
+export async function createDrama(
+  token: string,
+  payload: { title: string; ott_platform: string; poster_ipfs_cid: string | null }
+): Promise<{ id: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/dramas`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `Create failed (${res.status})`);
+  }
+  return res.json() as Promise<{ id: number }>;
+}
+
+export async function updateDramaBlockchainStatus(
+  token: string,
+  id: number,
+  blockchain_status: "confirmed" | "failed"
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/dramas/${id}/blockchain-status`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ blockchain_status }),
+  });
+  if (!res.ok) throw new Error(`Status update failed (${res.status})`);
+}
+
+export async function updateDrama(
+  token: string,
+  id: number,
+  payload: { title?: string; ott_platform?: string; poster_ipfs_cid?: string | null }
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/admin/dramas/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `Update failed (${res.status})`);
+  }
+}
