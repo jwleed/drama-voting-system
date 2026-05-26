@@ -4,6 +4,7 @@ dotenv.config();
 import app from "./app";
 import { checkDbConnection } from "./db/pool";
 import { migrate } from "./db/migrate";
+import { startListener } from "./services/listener";
 
 const PORT = parseInt(process.env.PORT || "4000", 10);
 
@@ -18,6 +19,9 @@ async function start() {
 
   // 마이그레이션 실행
   await migrate();
+
+  // 블록체인 이벤트 리스너 시작 (RPC_URL 미설정 시 graceful skip)
+  await startListener();
 
   app.listen(PORT, () => {
     console.log(`✅ 백엔드 서버 실행 중: http://localhost:${PORT}`);
