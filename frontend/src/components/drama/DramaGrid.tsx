@@ -144,6 +144,7 @@ export function DramaGrid() {
                   key={drama.id}
                   drama={drama}
                   walletConnected={walletConnected}
+                  onRate={() => router.push(`/drama/${drama.id}`)}
                 />
               ))}
             </div>
