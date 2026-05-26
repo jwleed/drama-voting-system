@@ -121,3 +121,60 @@ export interface DramaDetail {
 export async function fetchDramaDetail(id: number | string): Promise<DramaDetail> {
   return fetchJson<DramaDetail>(`${API_BASE}/api/dramas/${id}`);
 }
+
+// ── Admin API ──────────────────────────────────────────────────────────────
+
+export interface AdminDrama {
+  id: number;
+  title: string;
+  ott_platform: string;
+  ott_display_name: string;
+  poster_url: string | null;
+  avg_rating: number;
+  rating_count: number;
+  is_active: boolean;
+  blockchain_status: "pending" | "confirmed" | "failed";
+  created_at: string;
+}
+
+export interface AdminDramaListResponse {
+  data: AdminDrama[];
+  pagination: { page: number; per_page: number; total: number };
+}
+
+async function fetchJsonAdmin<T>(url: string, token: string): Promise<T> {
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    next: { revalidate: 0 },
+  });
+  if (!res.ok) throw new Error(`Admin API error ${res.status}: ${url}`);
+  return res.json() as Promise<T>;
+}
+
+export interface FetchAdminDramasOptions {
+  search?: string;
+  ott?: string;
+  status?: "active" | "inactive" | "";
+  page?: number;
+  per_page?: number;
+}
+
+export async function fetchAdminDramas(
+  token: string,
+  opts: FetchAdminDramasOptions = {}
+): Promise<AdminDramaListResponse> {
+  const url = buildUrl("/api/admin/dramas", {
+    search: opts.search,
+    ott: opts.ott,
+    status: opts.status,
+    page: opts.page ?? 1,
+    per_page: opts.per_page ?? 20,
+  });
+  return fetchJsonAdmin<AdminDramaListResponse>(url, token);
+}
+
+export async function fetchAdminNonce(address: string): Promise<{ nonce: string; timestamp: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/auth-nonce?address=${address}`);
+  if (!res.ok) throw new Error("Failed to get nonce");
+  return res.json() as Promise<{ nonce: string; timestamp: number }>;
+}

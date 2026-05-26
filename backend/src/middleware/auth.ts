@@ -66,11 +66,8 @@ export async function requireAdmin(
       return;
     }
 
-    await client.query(
-      `UPDATE admin_nonces SET used = TRUE WHERE nonce = $1`,
-      [nonce]
-    );
-
+    // Token is reusable within TTL (session-based auth). Mark as used only
+    // when the nonce has expired or signOut is called explicitly.
     next();
   } finally {
     client.release();

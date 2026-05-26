@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { WalletProvider } from "@/contexts/WalletContext";
+import { AdminProvider } from "@/contexts/AdminContext";
 import Header from "@/components/Header";
 import { Footer } from "@/components/Footer";
 
@@ -34,9 +35,11 @@ export default function RootLayout({
         className={`${inter.variable} font-sans antialiased bg-background text-on-surface min-h-screen`}
       >
         <WalletProvider>
-          <Header />
-          <main>{children}</main>
-          <Footer />
+          <AdminProvider>
+            <Header />
+            <main>{children}</main>
+            <Footer />
+          </AdminProvider>
         </WalletProvider>
       </body>
     </html>

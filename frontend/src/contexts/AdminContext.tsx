@@ -1,0 +1,168 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { ethers } from "ethers";
+import { useWallet } from "./WalletContext";
+import { CONTRACT_ADDRESS, DRAMA_VOTING_ABI } from "@/lib/contract";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000";
+const TOKEN_KEY = "ds_admin_token";
+const EXPIRY_KEY = "ds_admin_expiry";
+const TOKEN_TTL_MS = 9 * 60 * 1000; // 9 minutes (nonce TTL is 10 min)
+
+export type AdminStatus =
+  | "idle"
+  | "checking"   // calling contract.owner()
+  | "not_owner"  // connected but not the owner
+  | "signing"    // MetaMask signMessage in progress
+  | "authenticated"
+  | "error";
+
+interface AdminContextValue {
+  status: AdminStatus;
+  authToken: string | null;
+  errorMsg: string | null;
+  checkAndSign: () => Promise<void>;
+  signOut: () => void;
+}
+
+const AdminContext = createContext<AdminContextValue | null>(null);
+
+function loadStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  const expiry = sessionStorage.getItem(EXPIRY_KEY);
+  if (!token || !expiry) return null;
+  if (Date.now() > Number(expiry)) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(EXPIRY_KEY);
+    return null;
+  }
+  return token;
+}
+
+function saveToken(token: string) {
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(EXPIRY_KEY, String(Date.now() + TOKEN_TTL_MS));
+}
+
+function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(EXPIRY_KEY);
+}
+
+export function AdminProvider({ children }: { children: React.ReactNode }) {
+  const { status: walletStatus, address, provider } = useWallet();
+  const [status, setStatus] = useState<AdminStatus>("idle");
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Restore token from sessionStorage on mount
+  useEffect(() => {
+    const stored = loadStoredToken();
+    if (stored) {
+      setAuthToken(stored);
+      setStatus("authenticated");
+    }
+  }, []);
+
+  // When wallet connects, auto-check if token expired → reset to idle
+  useEffect(() => {
+    if (walletStatus === "disconnected") {
+      clearToken();
+      setAuthToken(null);
+      setStatus("idle");
+    }
+  }, [walletStatus]);
+
+  const checkAndSign = useCallback(async () => {
+    if (!provider || !address) {
+      setErrorMsg("지갑을 먼저 연결해주세요.");
+      return;
+    }
+
+    // 1. Check stored token
+    const stored = loadStoredToken();
+    if (stored) {
+      setAuthToken(stored);
+      setStatus("authenticated");
+      return;
+    }
+
+    // 2. Verify ownership via contract.owner()
+    setStatus("checking");
+    setErrorMsg(null);
+    try {
+      const contract = new ethers.Contract(CONTRACT_ADDRESS, DRAMA_VOTING_ABI, provider);
+      const owner = await (contract.owner as () => Promise<string>)();
+      if (owner.toLowerCase() !== address.toLowerCase()) {
+        setStatus("not_owner");
+        setErrorMsg("접근 권한이 없습니다. 관리자 지갑으로 연결하세요.");
+        return;
+      }
+    } catch {
+      setStatus("error");
+      setErrorMsg("컨트랙트 Owner 확인 중 오류가 발생했습니다.");
+      return;
+    }
+
+    // 3. Get nonce from backend
+    setStatus("signing");
+    let nonce: string;
+    let timestamp: number;
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/admin/auth-nonce?address=${address}`
+      );
+      if (!res.ok) throw new Error("Nonce fetch failed");
+      const data = (await res.json()) as { nonce: string; timestamp: number };
+      nonce = data.nonce;
+      timestamp = data.timestamp;
+    } catch {
+      setStatus("error");
+      setErrorMsg("인증 서버 연결에 실패했습니다.");
+      return;
+    }
+
+    // 4. Sign message with MetaMask
+    try {
+      const signer = await provider.getSigner();
+      const message = `Admin Auth\nTimestamp: ${timestamp}\nNonce: ${nonce}`;
+      const signature = await signer.signMessage(message);
+      const token = `${timestamp}:${nonce}:${signature}`;
+      saveToken(token);
+      setAuthToken(token);
+      setStatus("authenticated");
+    } catch {
+      setStatus("idle");
+      setErrorMsg("MetaMask 서명이 거부됐습니다.");
+    }
+  }, [provider, address]);
+
+  const signOut = useCallback(() => {
+    clearToken();
+    setAuthToken(null);
+    setStatus("idle");
+    setErrorMsg(null);
+  }, []);
+
+  return (
+    <AdminContext.Provider
+      value={{ status, authToken, errorMsg, checkAndSign, signOut }}
+    >
+      {children}
+    </AdminContext.Provider>
+  );
+}
+
+export function useAdmin(): AdminContextValue {
+  const ctx = useContext(AdminContext);
+  if (!ctx) throw new Error("useAdmin must be used inside AdminProvider");
+  return ctx;
+}

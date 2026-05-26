@@ -1,10 +1,77 @@
 import { Router, Request, Response } from "express";
 import { requireAdmin } from "../../middleware/auth";
 import { pool } from "../../db/pool";
+import { OTT_DISPLAY, posterUrl } from "../../lib/format";
 
 const router = Router();
 
 const VALID_OTT = ["netflix", "wavve", "disney_plus", "tving", "other"];
+
+// GET /api/admin/dramas — all dramas (including inactive/pending), requires admin auth
+router.get("/dramas", requireAdmin, async (req: Request, res: Response) => {
+  const search = (req.query.search as string) || "";
+  const ott = (req.query.ott as string) || "";
+  const status = (req.query.status as string) || ""; // "active" | "inactive" | "" (all)
+  const page = Math.max(1, parseInt((req.query.page as string) || "1", 10));
+  const pp = Math.min(100, Math.max(1, parseInt((req.query.per_page as string) || "20", 10)));
+  const offset = (page - 1) * pp;
+
+  const conditions: string[] = ["d.blockchain_status = 'confirmed'"];
+  const values: unknown[] = [];
+  let idx = 1;
+
+  if (search) {
+    conditions.push(`d.title ILIKE $${idx++}`);
+    values.push(`%${search}%`);
+  }
+  if (ott && VALID_OTT.includes(ott)) {
+    conditions.push(`d.ott_platform::text = $${idx++}`);
+    values.push(ott);
+  }
+  if (status === "active") {
+    conditions.push("d.is_active = TRUE");
+  } else if (status === "inactive") {
+    conditions.push("d.is_active = FALSE");
+  }
+
+  const where = `WHERE ${conditions.join(" AND ")}`;
+
+  const { rows: cntRows } = await pool.query<{ total: string }>(
+    `SELECT COUNT(*)::TEXT AS total FROM dramas d ${where}`,
+    values
+  );
+  const total = Number(cntRows[0].total);
+
+  const { rows } = await pool.query(
+    `SELECT
+       d.id, d.title, d.ott_platform, d.poster_ipfs_cid,
+       d.is_active, d.blockchain_status, d.created_at,
+       COALESCE(vc.avg_rating, 0.00)  AS avg_rating,
+       COALESCE(vc.rating_count, 0)   AS rating_count
+     FROM dramas d
+     LEFT JOIN vote_cache vc ON d.id = vc.drama_id
+     ${where}
+     ORDER BY d.id DESC
+     LIMIT $${idx++} OFFSET $${idx++}`,
+    [...values, pp, offset]
+  );
+
+  res.json({
+    data: rows.map((row) => ({
+      id:               row.id,
+      title:            row.title,
+      ott_platform:     row.ott_platform,
+      ott_display_name: OTT_DISPLAY[row.ott_platform] ?? row.ott_platform,
+      poster_url:       posterUrl(row.poster_ipfs_cid),
+      avg_rating:       parseFloat(row.avg_rating),
+      rating_count:     Number(row.rating_count),
+      is_active:        row.is_active,
+      blockchain_status: row.blockchain_status,
+      created_at:       row.created_at,
+    })),
+    pagination: { page, per_page: pp, total },
+  });
+});
 
 // POST /api/admin/dramas
 router.post("/dramas", requireAdmin, async (req: Request, res: Response) => {
