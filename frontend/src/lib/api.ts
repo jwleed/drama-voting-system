@@ -97,3 +97,27 @@ export async function fetchDramas(opts: FetchDramasOptions = {}): Promise<DramaL
 export async function fetchOttRankings(): Promise<OttRankingsResponse> {
   return fetchJson<OttRankingsResponse>(`${API_BASE}/api/ott/rankings`);
 }
+
+// ── Drama Detail ───────────────────────────────────────────────────────────
+
+export interface DramaDetail {
+  id: number;
+  title: string;
+  ott_platform: string;
+  ott_display_name: string;
+  poster_url: string | null;
+  poster_ipfs_cid: string | null;
+  avg_rating: number;
+  rating_count: number;
+  rating_distribution: Record<string, number>;
+  rank: number | null;
+  rank_change: RankChange;
+  is_active: boolean;
+  recent_voters: { address: string; rating: number }[];
+  contract_address: string;
+  etherscan_url: string;
+}
+
+export async function fetchDramaDetail(id: number | string): Promise<DramaDetail> {
+  return fetchJson<DramaDetail>(`${API_BASE}/api/dramas/${id}`);
+}
