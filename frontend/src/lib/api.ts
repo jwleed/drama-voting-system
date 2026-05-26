@@ -1,0 +1,99 @@
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000";
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+export type RankChange = "UP" | "DOWN" | "SAME" | "NEW";
+
+export interface Drama {
+  id: number;
+  title: string;
+  ott_platform: string;
+  ott_display_name: string;
+  poster_url: string | null;
+  avg_rating: number;
+  rating_count: number;
+  rank: number;
+  rank_change: RankChange;
+  is_active: boolean;
+  user_rating?: number; // 0 = not rated; 1-5 = submitted rating (only when voter param sent)
+}
+
+export interface DramaListResponse {
+  data: Drama[];
+  pagination: { page: number; per_page: number; total: number };
+}
+
+export interface RankingDrama {
+  rank: number;
+  drama_id: number;
+  title: string;
+  ott_platform: string;
+  ott_display_name: string;
+  poster_url: string | null;
+  avg_rating: number;
+  rating_count: number;
+  rank_change: RankChange;
+}
+
+export interface RankingsResponse {
+  data: RankingDrama[];
+  updated_at: string;
+}
+
+export interface OttRanking {
+  ott_platform: string;
+  ott_display_name: string;
+  avg_rating: number;
+  total_rating_count: number;
+  drama_count: number;
+  rank: number;
+  rank_change: RankChange;
+}
+
+export interface OttRankingsResponse {
+  data: OttRanking[];
+  total_rating_count_all: number;
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function buildUrl(path: string, params: Record<string, string | number | null | undefined>): string {
+  const url = new URL(path, API_BASE);
+  for (const [k, v] of Object.entries(params)) {
+    if (v != null && v !== "" && v !== 0) {
+      url.searchParams.set(k, String(v));
+    }
+  }
+  return url.toString();
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { next: { revalidate: 0 } });
+  if (!res.ok) throw new Error(`API error ${res.status}: ${url}`);
+  return res.json() as Promise<T>;
+}
+
+// ── API functions ──────────────────────────────────────────────────────────
+
+export interface FetchDramasOptions {
+  ott?: string | null;
+  sort?: "popular" | "recent";
+  page?: number;
+  per_page?: number;
+  voter?: string | null;
+}
+
+export async function fetchDramas(opts: FetchDramasOptions = {}): Promise<DramaListResponse> {
+  const url = buildUrl("/api/dramas", {
+    ott: opts.ott,
+    sort: opts.sort ?? "popular",
+    page: opts.page ?? 1,
+    per_page: opts.per_page ?? 20,
+    voter: opts.voter,
+  });
+  return fetchJson<DramaListResponse>(url);
+}
+
+export async function fetchOttRankings(): Promise<OttRankingsResponse> {
+  return fetchJson<OttRankingsResponse>(`${API_BASE}/api/ott/rankings`);
+}
