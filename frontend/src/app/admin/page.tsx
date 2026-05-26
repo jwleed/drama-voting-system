@@ -7,7 +7,7 @@ import { useWallet } from "@/contexts/WalletContext";
 
 export default function AdminPage() {
   const router = useRouter();
-  const { status: walletStatus, connect, address } = useWallet();
+  const { status: walletStatus, connect, address, isCorrectNetwork, switchToSepolia } = useWallet();
   const { status: adminStatus, errorMsg, checkAndSign } = useAdmin();
 
   // Auto-redirect if already authenticated
@@ -17,12 +17,12 @@ export default function AdminPage() {
     }
   }, [adminStatus, router]);
 
-  // Auto-check when wallet connects
+  // Auto-check when wallet connects — only on Sepolia
   useEffect(() => {
-    if (walletStatus === "connected" && adminStatus === "idle") {
+    if (walletStatus === "connected" && isCorrectNetwork && adminStatus === "idle") {
       checkAndSign();
     }
-  }, [walletStatus, adminStatus, checkAndSign]);
+  }, [walletStatus, isCorrectNetwork, adminStatus, checkAndSign]);
 
   const isChecking =
     adminStatus === "checking" || adminStatus === "signing";
@@ -87,6 +87,24 @@ export default function AdminPage() {
               {walletStatus === "connecting" ? "MetaMask 요청 중..." : "MetaMask로 관리자 인증"}
             </span>
           </button>
+        ) : walletStatus === "connected" && !isCorrectNetwork ? (
+          <div className="w-full space-y-3">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <span className="material-symbols-outlined text-amber-400 text-base shrink-0">warning</span>
+              <p className="text-label-sm text-amber-300">
+                Sepolia 테스트넷으로 전환해야 관리자 인증이 가능합니다.
+              </p>
+            </div>
+            <button
+              onClick={switchToSepolia}
+              className="group w-full flex items-center justify-center gap-3 py-4 px-10 rounded-full border-2 border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/10 transition-all duration-300 cursor-pointer active:scale-[0.98]"
+            >
+              <span className="material-symbols-outlined text-amber-400">swap_horiz</span>
+              <span className="text-label-lg font-bold text-amber-300">
+                Sepolia로 전환하기
+              </span>
+            </button>
+          </div>
         ) : adminStatus === "not_owner" ? (
           <div className="w-full py-4 px-6 rounded-full border border-error/30 text-label-lg font-bold text-error text-center">
             Owner 지갑이 아닙니다
