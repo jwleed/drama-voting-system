@@ -32,6 +32,13 @@ async function getJson(url) {
   return { status: r.status, body: await r.json() };
 }
 
+// ── Discover a valid confirmed drama ID for page tests ────────────────────────
+let testDramaId = null;
+try {
+  const { body } = await getJson(`${BE}/api/dramas?per_page=1`);
+  if (body?.data?.length > 0) testDramaId = body.data[0].id;
+} catch { /* skip */ }
+
 // ── 1. Home page ──────────────────────────────────────────────────────────────
 console.log("\n[Test 1] Home page (SCR-01)");
 try {
@@ -75,8 +82,9 @@ try {
 // ── 5. Drama detail stub ──────────────────────────────────────────────────────
 console.log("\n[Test 5] Drama detail stub");
 try {
-  const { status } = await getHtml(`${FE}/drama/1`);
-  assert(status === 200, "GET /drama/1 → 200");
+  const dramaPath = testDramaId ? `/drama/${testDramaId}` : "/drama/1";
+  const { status } = await getHtml(`${FE}${dramaPath}`);
+  assert(status === 200, `GET ${dramaPath} → 200`);
 } catch (e) { fail("Drama detail error: " + e.message); }
 
 // ── 6. Backend drama list API ─────────────────────────────────────────────────
@@ -150,7 +158,9 @@ try {
 // ── 10. All frontend routes return 200 ───────────────────────────────────────
 console.log("\n[Test 10] All frontend routes → 200");
 try {
-  const routes = ["/", "/ranking/ott", "/drama/1", "/?ott=netflix&sort=popular"];
+  const dramaRoute = testDramaId ? `/drama/${testDramaId}` : null;
+  const routes = ["/", "/ranking/ott", "/?ott=netflix&sort=popular"];
+  if (dramaRoute) routes.push(dramaRoute);
   for (const route of routes) {
     const r = await fetch(`${FE}${route}`);
     assert(r.status === 200, `GET ${route} → 200`);
