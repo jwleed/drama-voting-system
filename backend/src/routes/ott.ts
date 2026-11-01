@@ -26,7 +26,7 @@ router.get("/rankings", async (_req: Request, res: Response) => {
         ) AS rank
       FROM dramas d
       JOIN vote_cache vc ON d.id = vc.drama_id
-      WHERE d.blockchain_status = 'confirmed'
+      WHERE d.blockchain_status = 'confirmed' AND d.is_active = TRUE
       GROUP BY d.ott_platform
     ),
     yesterday_ott AS (
@@ -39,6 +39,7 @@ router.get("/rankings", async (_req: Request, res: Response) => {
       FROM dramas d
       JOIN vote_cache_history vch ON d.id = vch.drama_id
       WHERE vch.recorded_date = CURRENT_DATE - INTERVAL '1 day'
+        AND d.is_active = TRUE
       GROUP BY d.ott_platform
     )
     SELECT
@@ -58,7 +59,7 @@ router.get("/rankings", async (_req: Request, res: Response) => {
     SELECT COALESCE(SUM(vc.rating_count), 0)::TEXT AS total
     FROM vote_cache vc
     JOIN dramas d ON d.id = vc.drama_id
-    WHERE d.blockchain_status = 'confirmed'
+    WHERE d.blockchain_status = 'confirmed' AND d.is_active = TRUE
   `);
 
   res.json({

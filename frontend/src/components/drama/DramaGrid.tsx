@@ -50,7 +50,18 @@ export function DramaGrid() {
           voter,
         });
 
-        setDramas((prev) => (append ? [...prev, ...res.data] : res.data));
+        // API가 user_rating을 못 돌려줬을 때 localStorage 캐시로 보완
+        const enriched = voter
+          ? res.data.map((drama) => {
+              if ((drama.user_rating ?? 0) > 0) return drama;
+              const cached = parseFloat(
+                localStorage.getItem(`rated_${drama.id}_${voter.toLowerCase()}`) || "0"
+              );
+              return cached > 0 ? { ...drama, user_rating: cached } : drama;
+            })
+          : res.data;
+
+        setDramas((prev) => (append ? [...prev, ...enriched] : enriched));
         setTotal(res.pagination.total);
       } catch {
         setError("드라마 목록을 불러오지 못했습니다. 백엔드 서버를 확인하세요.");

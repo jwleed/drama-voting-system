@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: drama-voting-api
+    env: node
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CONTRACT_ADDRESS
+        value: 0x3ABA69B5cEeD5f9B8B58D85a6cD31bBA42761Ea6
+      - key: RPC_URL
+        sync: false
+      - key: OWNER_ADDRESS
+        value: 0x29C79b5848127040953A0C594eb98F62E34e61f2
+      - key: PINATA_API_KEY
+        sync: false
+      - key: PINATA_SECRET_KEY
+        sync: false
+      - key: PINATA_GATEWAY
+        value: https://gateway.pinata.cloud/ipfs
+      - key: USE_REDIS_FOR_NONCE
+        value: "false"

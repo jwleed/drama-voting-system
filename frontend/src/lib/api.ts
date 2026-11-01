@@ -73,6 +73,10 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export async function triggerSync(): Promise<void> {
+  await fetch(`${API_BASE}/api/sync`, { method: "POST" }).catch(() => {});
+}
+
 // ── API functions ──────────────────────────────────────────────────────────
 
 export interface FetchDramasOptions {

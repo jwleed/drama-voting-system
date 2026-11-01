@@ -1,0 +1,12 @@
+name = "drama-voting-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[triggers]
+crons = [
+  "0 0 * * *",    # 매일 UTC 00:00 — 일일 스냅샷
+  "0 * * * *",    # 매시 정각     — Reconciliation
+  "*/5 * * * *"   # 5분마다       — 블록체인 이벤트 폴링
+]

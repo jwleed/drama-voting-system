@@ -24,30 +24,30 @@ CREATE TABLE IF NOT EXISTS dramas (
   updated_at        TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- vote_cache 테이블
+-- vote_cache 테이블 (rating_sum: NUMERIC for 0.5-step values)
 CREATE TABLE IF NOT EXISTS vote_cache (
   drama_id       INTEGER PRIMARY KEY REFERENCES dramas(id) ON DELETE CASCADE,
-  rating_sum     BIGINT NOT NULL DEFAULT 0,
+  rating_sum     NUMERIC(10,1) NOT NULL DEFAULT 0,
   rating_count   BIGINT NOT NULL DEFAULT 0,
-  avg_rating     NUMERIC(3,2) NOT NULL DEFAULT 0.00,
+  avg_rating     NUMERIC(4,2) NOT NULL DEFAULT 0.00,
   last_vote_at   TIMESTAMP NULL,
   last_synced_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- rating_distribution 테이블
+-- rating_distribution 테이블 (star: NUMERIC for 0.5-step keys)
 CREATE TABLE IF NOT EXISTS rating_distribution (
   drama_id INTEGER NOT NULL REFERENCES dramas(id) ON DELETE CASCADE,
-  star     SMALLINT NOT NULL CHECK (star BETWEEN 1 AND 5),
+  star     NUMERIC(3,1) NOT NULL CHECK (star BETWEEN 0.5 AND 5.0),
   count    BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (drama_id, star)
 );
 
--- vote_votes 테이블
+-- vote_votes 테이블 (rating: NUMERIC for 0.5-step values)
 CREATE TABLE IF NOT EXISTS vote_votes (
   id               SERIAL PRIMARY KEY,
   drama_id         INTEGER NOT NULL REFERENCES dramas(id) ON DELETE CASCADE,
   voter_address    VARCHAR(42) NOT NULL,
-  rating           SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  rating           NUMERIC(3,1) NOT NULL CHECK (rating BETWEEN 0.5 AND 5.0),
   voted_at         TIMESTAMP NOT NULL DEFAULT NOW(),
   transaction_hash VARCHAR(66),
   UNIQUE (drama_id, voter_address)
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS vote_votes (
 CREATE TABLE IF NOT EXISTS vote_cache_history (
   id            SERIAL PRIMARY KEY,
   drama_id      INTEGER NOT NULL REFERENCES dramas(id) ON DELETE CASCADE,
-  avg_rating    NUMERIC(3,2) NOT NULL,
+  avg_rating    NUMERIC(4,2) NOT NULL,
   rating_count  BIGINT NOT NULL,
   rank_position INTEGER NOT NULL,
   recorded_date DATE NOT NULL,
@@ -92,6 +92,39 @@ CREATE INDEX IF NOT EXISTS idx_vote_votes_drama
 
 CREATE INDEX IF NOT EXISTS idx_dramas_status
   ON dramas (blockchain_status, is_active);
+
+-- ── 0.5점 단위 마이그레이션 (기존 테이블 컬럼 타입 변경) ──────────────────────────
+
+-- vote_cache.rating_sum: BIGINT → NUMERIC(10,1)
+DO $$ BEGIN
+  ALTER TABLE vote_cache ALTER COLUMN rating_sum TYPE NUMERIC(10,1) USING rating_sum::NUMERIC(10,1);
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- vote_cache.avg_rating: NUMERIC(3,2) → NUMERIC(4,2)
+DO $$ BEGIN
+  ALTER TABLE vote_cache ALTER COLUMN avg_rating TYPE NUMERIC(4,2) USING avg_rating::NUMERIC(4,2);
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- vote_votes.rating: SMALLINT → NUMERIC(3,1)
+DO $$ BEGIN
+  ALTER TABLE vote_votes ALTER COLUMN rating TYPE NUMERIC(3,1) USING rating::NUMERIC(3,1);
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+ALTER TABLE vote_votes DROP CONSTRAINT IF EXISTS vote_votes_rating_check;
+ALTER TABLE vote_votes ADD CONSTRAINT vote_votes_rating_check CHECK (rating BETWEEN 0.5 AND 5.0);
+
+-- rating_distribution.star: SMALLINT → NUMERIC(3,1)
+DO $$ BEGIN
+  ALTER TABLE rating_distribution ALTER COLUMN star TYPE NUMERIC(3,1) USING star::NUMERIC(3,1);
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+ALTER TABLE rating_distribution DROP CONSTRAINT IF EXISTS rating_distribution_star_check;
+ALTER TABLE rating_distribution ADD CONSTRAINT rating_distribution_star_check CHECK (star BETWEEN 0.5 AND 5.0);
+
 `;
 
 export async function migrate(): Promise<void> {
@@ -100,7 +133,7 @@ export async function migrate(): Promise<void> {
     await client.query("BEGIN");
     await client.query(DDL);
     await client.query("COMMIT");
-    console.log("✅ DB 마이그레이션 완료 — 6개 테이블 준비됨");
+    console.log("✅ DB 마이그레이션 완료 — 0.5점 단위 스키마 적용됨");
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

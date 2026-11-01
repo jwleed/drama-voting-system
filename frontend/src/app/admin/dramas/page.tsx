@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ethers } from "ethers";
 import { useAdmin } from "@/contexts/AdminContext";
 import { useWallet } from "@/contexts/WalletContext";
-import { fetchAdminDramas, AdminDrama } from "@/lib/api";
+import { fetchAdminDramas, AdminDrama, updateDramaBlockchainStatus, triggerSync } from "@/lib/api";
 import { CONTRACT_ADDRESS, DRAMA_VOTING_ABI } from "@/lib/contract";
 import { OttBadge } from "@/components/drama/OttBadge";
 
@@ -28,6 +28,9 @@ export default function AdminDramasPage() {
 
   // Toggle active state
   const [toggling, setToggling] = useState<number | null>(null);
+
+  // Re-register on blockchain
+  const [registering, setRegistering] = useState<number | null>(null);
 
   // Redirect to auth if not authenticated
   useEffect(() => {
@@ -69,6 +72,43 @@ export default function AdminDramasPage() {
     }
   }, [adminStatus, authToken, loadDramas]);
 
+  const handleReRegister = async (drama: AdminDrama) => {
+    if (!provider || !isCorrectNetwork) {
+      alert("Sepolia 네트워크에 연결된 지갑이 필요합니다.");
+      return;
+    }
+    if (!confirm(`"${drama.title}" 을 새 컨트랙트에 등록하시겠습니까?\n\nMetaMask에서 트랜잭션을 승인해야 합니다.`)) return;
+
+    setRegistering(drama.id);
+    try {
+      const signer = await provider.getSigner();
+      const contract = new ethers.Contract(CONTRACT_ADDRESS, DRAMA_VOTING_ABI, signer);
+      const tx = await (contract.registerDrama as (id: bigint) => Promise<ethers.TransactionResponse>)(BigInt(drama.id));
+      await tx.wait();
+      await loadDramas();
+    } catch (err) {
+      const e = err as Record<string, unknown>;
+      if (e.code === "ACTION_REJECTED") {
+        alert("MetaMask에서 트랜잭션을 거부했습니다.");
+      } else {
+        // 이미 컨트랙트에 등록된 경우 → DB 상태만 confirmed로 업데이트
+        const reason = String((e.reason ?? e.message ?? ""));
+        if (reason.toLowerCase().includes("already registered") && authToken) {
+          try {
+            await updateDramaBlockchainStatus(authToken, drama.id, "confirmed");
+            await loadDramas();
+          } catch {
+            alert("DB 상태 업데이트에 실패했습니다.");
+          }
+        } else {
+          alert("트랜잭션 처리 중 오류가 발생했습니다.");
+        }
+      }
+    } finally {
+      setRegistering(null);
+    }
+  };
+
   const handleToggleActive = async (drama: AdminDrama) => {
     if (!provider || !isCorrectNetwork) {
       alert("Sepolia 네트워크에 연결된 지갑이 필요합니다.");
@@ -88,7 +128,7 @@ export default function AdminDramasPage() {
         !drama.is_active
       );
       await tx.wait();
-      // Refresh list after confirmation
+      await triggerSync();
       await loadDramas();
     } catch (err) {
       const e = err as Record<string, unknown>;
@@ -213,6 +253,7 @@ export default function AdminDramasPage() {
                 <th className="px-6 py-4 font-bold">평균 별점</th>
                 <th className="px-6 py-4 font-bold">참여자 수</th>
                 <th className="px-6 py-4 font-bold">상태</th>
+                <th className="px-6 py-4 font-bold">체인</th>
                 <th className="px-6 py-4 font-bold text-center">관리</th>
               </tr>
             </thead>
@@ -220,7 +261,7 @@ export default function AdminDramasPage() {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
-                    {Array.from({ length: 7 }).map((_, j) => (
+                    {Array.from({ length: 8 }).map((_, j) => (
                       <td key={j} className="px-6 py-4">
                         <div className="h-4 bg-white/5 rounded shimmer w-full" />
                       </td>
@@ -229,7 +270,7 @@ export default function AdminDramasPage() {
                 ))
               ) : dramas.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center text-on-surface-variant">
+                  <td colSpan={8} className="px-6 py-16 text-center text-on-surface-variant">
                     <span className="material-symbols-outlined text-3xl block mb-2">movie_off</span>
                     등록된 드라마가 없습니다.
                   </td>
@@ -240,7 +281,9 @@ export default function AdminDramasPage() {
                     key={drama.id}
                     drama={drama}
                     toggling={toggling === drama.id}
+                    registering={registering === drama.id}
                     onToggle={() => handleToggleActive(drama)}
+                    onReRegister={() => handleReRegister(drama)}
                   />
                 ))
               )}
@@ -291,11 +334,15 @@ export default function AdminDramasPage() {
 function DramaRow({
   drama,
   toggling,
+  registering,
   onToggle,
+  onReRegister,
 }: {
   drama: AdminDrama;
   toggling: boolean;
+  registering: boolean;
   onToggle: () => void;
+  onReRegister: () => void;
 }) {
   return (
     <tr className="hover:bg-white/[0.03] transition-colors hover:translate-x-1">
@@ -336,6 +383,21 @@ function DramaRow({
         )}
       </td>
       <td className="px-6 py-4">
+        {drama.blockchain_status === "confirmed" ? (
+          <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-bold border border-blue-500/20">
+            등록됨
+          </span>
+        ) : drama.blockchain_status === "pending" ? (
+          <span className="px-3 py-1 rounded-full bg-yellow-500/10 text-yellow-400 text-xs font-bold border border-yellow-500/20">
+            대기중
+          </span>
+        ) : (
+          <span className="px-3 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-bold border border-red-500/20">
+            실패
+          </span>
+        )}
+      </td>
+      <td className="px-6 py-4">
         <div className="flex justify-center gap-3">
           {/* Edit */}
           <Link
@@ -346,10 +408,26 @@ function DramaRow({
             <span className="material-symbols-outlined text-[20px]">edit</span>
           </Link>
 
+          {/* Re-register on blockchain (pending only) */}
+          {drama.blockchain_status === "pending" && (
+            <button
+              onClick={onReRegister}
+              disabled={registering}
+              title="블록체인에 등록"
+              className="p-2 rounded-lg hover:bg-white/10 text-yellow-400 hover:text-yellow-300 transition-all disabled:opacity-40"
+            >
+              {registering ? (
+                <span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
+              ) : (
+                <span className="material-symbols-outlined text-[20px]">link</span>
+              )}
+            </button>
+          )}
+
           {/* Toggle active */}
           <button
             onClick={onToggle}
-            disabled={toggling}
+            disabled={toggling || drama.blockchain_status !== "confirmed"}
             title={drama.is_active ? "비활성화(숨김)" : "활성화"}
             className={`p-2 rounded-lg hover:bg-white/10 text-outline transition-all disabled:opacity-40 ${
               drama.is_active ? "hover:text-error" : "hover:text-green-400"

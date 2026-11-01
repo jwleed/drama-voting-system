@@ -15,7 +15,7 @@ router.get("/auth-nonce", async (req: Request, res: Response) => {
   const timestamp = Math.floor(Date.now() / 1000);
 
   await pool.query(
-    `INSERT INTO admin_nonces (nonce, address) VALUES ($1, $2)`,
+    `INSERT INTO admin_nonces (nonce, address, expires_at) VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
     [nonce, address.toLowerCase()]
   );
 

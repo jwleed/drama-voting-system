@@ -16,9 +16,16 @@ router.get("/dramas", requireAdmin, async (req: Request, res: Response) => {
   const pp = Math.min(100, Math.max(1, parseInt((req.query.per_page as string) || "20", 10)));
   const offset = (page - 1) * pp;
 
-  const conditions: string[] = ["d.blockchain_status = 'confirmed'"];
+  const conditions: string[] = [];
   const values: unknown[] = [];
   let idx = 1;
+
+  // blockchain_status filter (admin can see all, or filter by status)
+  const bcStatus = (req.query.blockchain_status as string) || "";
+  if (bcStatus && ["pending", "confirmed", "failed"].includes(bcStatus)) {
+    conditions.push(`d.blockchain_status = $${idx++}`);
+    values.push(bcStatus);
+  }
 
   if (search) {
     conditions.push(`d.title ILIKE $${idx++}`);
@@ -34,7 +41,7 @@ router.get("/dramas", requireAdmin, async (req: Request, res: Response) => {
     conditions.push("d.is_active = FALSE");
   }
 
-  const where = `WHERE ${conditions.join(" AND ")}`;
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
   const { rows: cntRows } = await pool.query<{ total: string }>(
     `SELECT COUNT(*)::TEXT AS total FROM dramas d ${where}`,

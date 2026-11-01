@@ -89,6 +89,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Only restore if the user explicitly connected before (and didn't disconnect)
+    if (typeof window !== "undefined" && localStorage.getItem("wallet_connected") !== "1") {
+      return;
+    }
+
     const provider = makeProvider()!;
 
     // eth_accounts (read-only, no popup) to restore previous session
@@ -97,9 +102,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         if (accounts.length > 0) {
           const st = await buildState(provider, accounts[0]);
           setState(st);
+        } else {
+          localStorage.removeItem("wallet_connected");
         }
       })
-      .catch(() => {/* MetaMask locked or denied — stay disconnected */});
+      .catch(() => {
+        localStorage.removeItem("wallet_connected");
+      });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── MetaMask event listeners ─────────────────────────────────────────────
@@ -162,14 +171,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       })) as string[];
       if (accounts.length === 0) throw new Error("No accounts returned");
       const st = await buildState(provider, accounts[0]);
+      localStorage.setItem("wallet_connected", "1");
       setState(st);
     } catch (err) {
       console.error("Wallet connect error:", err);
+      localStorage.removeItem("wallet_connected");
       setState(getInitialState());
     }
   }, [ethereum, makeProvider, buildState]);
 
   const disconnect = useCallback(() => {
+    localStorage.removeItem("wallet_connected");
     setState(getInitialState());
   }, []);
 

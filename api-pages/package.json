@@ -1,0 +1,14 @@
+{
+  "name": "api-pages",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "ethers": "^6.16.0",
+    "hono": "^4.7.11"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250525.0",
+    "wrangler": "^4.0.0"
+  }
+}

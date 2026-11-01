@@ -1,3 +1,5 @@
+export const runtime = "edge";
+
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,7 +24,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const STAR_LABEL: Record<number, string> = {
-  1: "별로예요", 2: "그냥 그래요", 3: "괜찮아요", 4: "좋아요", 5: "최고예요!",
+  0.5: "최악이에요",
+  1.0: "별로예요",
+  1.5: "별로예요",
+  2.0: "그냥 그래요",
+  2.5: "그냥 그래요",
+  3.0: "괜찮아요",
+  3.5: "괜찮아요",
+  4.0: "좋아요",
+  4.5: "좋아요",
+  5.0: "최고예요!",
 };
 
 export default async function DramaDetailPage({
@@ -172,16 +183,16 @@ export default async function DramaDetailPage({
                   {shortAddress(voter.address)}
                 </a>
                 <div className="flex items-center gap-1">
-                  {Array.from({ length: voter.rating }).map((_, si) => (
-                    <span
-                      key={si}
-                      className="material-symbols-outlined text-[#FFD700] text-sm"
-                      style={{ fontVariationSettings: "'FILL' 1" }}
-                    >
-                      star
-                    </span>
-                  ))}
-                  <span className="text-label-sm text-on-surface-variant ml-1">
+                  <span
+                    className="material-symbols-outlined text-[#FFD700] text-sm"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                  >
+                    star
+                  </span>
+                  <span className="text-label-sm font-semibold text-[#FFD700]">
+                    {voter.rating}
+                  </span>
+                  <span className="text-label-sm text-on-surface-variant">
                     {STAR_LABEL[voter.rating]}
                   </span>
                 </div>

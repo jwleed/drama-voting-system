@@ -14,7 +14,7 @@ import { CONTRACT_ADDRESS, DRAMA_VOTING_ABI } from "@/lib/contract";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000";
 const TOKEN_KEY = "ds_admin_token";
 const EXPIRY_KEY = "ds_admin_expiry";
-const TOKEN_TTL_MS = 9 * 60 * 1000; // 9 minutes (nonce TTL is 10 min)
+const TOKEN_TTL_MS = 23 * 60 * 60 * 1000; // 23 hours
 
 export type AdminStatus =
   | "idle"
@@ -37,25 +37,25 @@ const AdminContext = createContext<AdminContextValue | null>(null);
 
 function loadStoredToken(): string | null {
   if (typeof window === "undefined") return null;
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  const expiry = sessionStorage.getItem(EXPIRY_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  const expiry = localStorage.getItem(EXPIRY_KEY);
   if (!token || !expiry) return null;
   if (Date.now() > Number(expiry)) {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(EXPIRY_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(EXPIRY_KEY);
     return null;
   }
   return token;
 }
 
 function saveToken(token: string) {
-  sessionStorage.setItem(TOKEN_KEY, token);
-  sessionStorage.setItem(EXPIRY_KEY, String(Date.now() + TOKEN_TTL_MS));
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(EXPIRY_KEY, String(Date.now() + TOKEN_TTL_MS));
 }
 
 function clearToken() {
-  sessionStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(EXPIRY_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(EXPIRY_KEY);
 }
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
@@ -65,7 +65,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Restore token from sessionStorage on mount
+  // Restore token from localStorage on mount
   useEffect(() => {
     const stored = loadStoredToken();
     if (stored) {
@@ -86,7 +86,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       .catch(() => setIsOwner(false));
   }, [walletStatus, isCorrectNetwork, address, provider]);
 
-  // When wallet connects, auto-check if token expired → reset to idle
+  // When wallet disconnects, clear token
   useEffect(() => {
     if (walletStatus === "disconnected") {
       clearToken();
@@ -94,6 +94,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       setStatus("idle");
     }
   }, [walletStatus]);
+
+  // Periodically check if stored token has expired and reset state
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (status === "authenticated" && !loadStoredToken()) {
+        clearToken();
+        setAuthToken(null);
+        setStatus("idle");
+      }
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [status]);
 
   const checkAndSign = useCallback(async () => {
     if (!provider || !address) {

@@ -10,7 +10,24 @@ interface RatingModalProps {
   onConfirm: () => void;
 }
 
-const STAR_LABEL = ["", "별로예요", "그냥 그래요", "괜찮아요", "좋아요", "최고예요!"];
+const STAR_LABEL: Record<number, string> = {
+  0.5: "최악이에요",
+  1.0: "별로예요",
+  1.5: "별로예요",
+  2.0: "그냥 그래요",
+  2.5: "그냥 그래요",
+  3.0: "괜찮아요",
+  3.5: "괜찮아요",
+  4.0: "좋아요",
+  4.5: "좋아요",
+  5.0: "최고예요!",
+};
+
+function getStarState(star: number, display: number): "full" | "half" | "empty" {
+  if (display >= star) return "full";
+  if (display >= star - 0.5) return "half";
+  return "empty";
+}
 
 export function RatingModal({
   title,
@@ -19,7 +36,6 @@ export function RatingModal({
   onCancel,
   onConfirm,
 }: RatingModalProps) {
-  // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCancel();
@@ -56,18 +72,21 @@ export function RatingModal({
         {/* Stars display */}
         <div className="flex flex-col items-center gap-2 mb-5 py-4 bg-surface-container rounded-xl">
           <div className="flex gap-1">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <span
-                key={s}
-                className="material-symbols-outlined text-4xl"
-                style={{
-                  fontVariationSettings: s <= selectedStars ? "'FILL' 1" : "'FILL' 0",
-                  color: s <= selectedStars ? "#FFD700" : "rgba(255,255,255,0.15)",
-                }}
-              >
-                star
-              </span>
-            ))}
+            {[1, 2, 3, 4, 5].map((s) => {
+              const state = getStarState(s, selectedStars);
+              return (
+                <span
+                  key={s}
+                  className="material-symbols-outlined text-4xl"
+                  style={{
+                    fontVariationSettings: state === "full" ? "'FILL' 1" : "'FILL' 0",
+                    color: state !== "empty" ? "#FFD700" : "rgba(255,255,255,0.15)",
+                  }}
+                >
+                  {state === "half" ? "star_half" : "star"}
+                </span>
+              );
+            })}
           </div>
           <p className="text-label-lg font-semibold text-on-surface">
             {selectedStars}점 — {STAR_LABEL[selectedStars]}

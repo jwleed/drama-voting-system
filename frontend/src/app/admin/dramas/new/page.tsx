@@ -22,7 +22,7 @@ type RegisterStatus =
 
 export default function NewDramaPage() {
   const router = useRouter();
-  const { status: adminStatus, authToken } = useAdmin();
+  const { status: adminStatus, authToken, signOut } = useAdmin();
   const { provider, isCorrectNetwork } = useWallet();
 
   // Form state
@@ -90,9 +90,12 @@ export default function NewDramaPage() {
       const result = await uploadPoster(authToken, posterFile!);
       cid = result.cid;
     } catch (e) {
-      setErrorMsg(
-        `IPFS 업로드 실패: ${e instanceof Error ? e.message : "알 수 없는 오류"}`
-      );
+      const msg = e instanceof Error ? e.message : "알 수 없는 오류";
+      if (msg === "Unauthorized" || msg.includes("401")) {
+        setErrorMsg("관리자 인증이 만료됐습니다. 재시도하면 다시 로그인 화면으로 이동합니다.");
+      } else {
+        setErrorMsg(`IPFS 업로드 실패: ${msg}`);
+      }
       setRegStatus("error");
       setCurrentStep(1);
       return;
@@ -161,6 +164,11 @@ export default function NewDramaPage() {
   };
 
   const handleRetry = () => {
+    if (!authToken) {
+      signOut();
+      router.push("/admin");
+      return;
+    }
     setRegStatus("form");
     setCurrentStep(1);
     setErrorMsg(null);

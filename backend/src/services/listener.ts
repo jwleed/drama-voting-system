@@ -35,22 +35,26 @@ export async function _handleRatingSubmitted(
   try {
     await client.query("BEGIN");
 
+    // on-chain rating(1-10) → display(0.5-5.0)
+    const displayRating = rating / 2;
+
     // vote_votes INSERT — returns row only when actually inserted (idempotent guard)
     const { rows } = await client.query<{ id: number }>(`
       INSERT INTO vote_votes (drama_id, voter_address, rating, voted_at, transaction_hash)
       VALUES ($1, $2, $3, NOW(), $4)
       ON CONFLICT (drama_id, voter_address) DO NOTHING
       RETURNING id
-    `, [dramaId, rater.toLowerCase(), rating, txHash]);
+    `, [dramaId, rater.toLowerCase(), displayRating, txHash]);
 
     if (rows.length > 0) {
+
       // New vote → update aggregates
       await client.query(`
         INSERT INTO vote_cache
           (drama_id, rating_sum, rating_count, avg_rating, last_vote_at, last_synced_at)
-        VALUES ($1, $2::BIGINT, 1, ROUND($2::NUMERIC, 2), NOW(), NOW())
+        VALUES ($1, $2::NUMERIC, 1, ROUND($2::NUMERIC, 2), NOW(), NOW())
         ON CONFLICT (drama_id) DO UPDATE
-          SET rating_sum     = vote_cache.rating_sum + $2::BIGINT,
+          SET rating_sum     = vote_cache.rating_sum + $2::NUMERIC,
               rating_count   = vote_cache.rating_count + 1,
               avg_rating     = ROUND(
                                  (vote_cache.rating_sum + $2::NUMERIC)
@@ -59,14 +63,14 @@ export async function _handleRatingSubmitted(
                                ),
               last_vote_at   = NOW(),
               last_synced_at = NOW()
-      `, [dramaId, rating]);
+      `, [dramaId, displayRating]);
 
       await client.query(`
         INSERT INTO rating_distribution (drama_id, star, count)
         VALUES ($1, $2, 1)
         ON CONFLICT (drama_id, star) DO UPDATE
           SET count = rating_distribution.count + 1
-      `, [dramaId, rating]);
+      `, [dramaId, displayRating]);
 
       console.log(`⭐ RatingSubmitted: drama=${dramaId} rater=${rater} rating=${rating}`);
     }
@@ -94,7 +98,7 @@ export async function _handleRatingSubmitted(
  * Processes a DramaRegistered event.
  * Updates blockchain_status pending→confirmed and seeds rating_distribution 1–5.
  */
-export async function _handleDramaRegistered(dramaId: number): Promise<void> {
+export async function _handleDramaRegistered(dramaId: number, blockNumber?: number): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -105,8 +109,8 @@ export async function _handleDramaRegistered(dramaId: number): Promise<void> {
       WHERE id = $1 AND blockchain_status = 'pending'
     `, [dramaId]);
 
-    // Seed star 1–5 rows (idempotent)
-    for (let star = 1; star <= 5; star++) {
+    for (let i = 1; i <= 10; i++) {
+      const star = i / 2; // 0.5, 1.0, ..., 5.0
       await client.query(`
         INSERT INTO rating_distribution (drama_id, star, count)
         VALUES ($1, $2, 0)
@@ -114,12 +118,21 @@ export async function _handleDramaRegistered(dramaId: number): Promise<void> {
       `, [dramaId, star]);
     }
 
-    // Ensure vote_cache row exists
     await client.query(`
       INSERT INTO vote_cache (drama_id)
       VALUES ($1)
       ON CONFLICT DO NOTHING
     `, [dramaId]);
+
+    if (blockNumber != null) {
+      await client.query(`
+        INSERT INTO sync_state (key, value, updated_at)
+        VALUES ('last_processed_block', $1, NOW())
+        ON CONFLICT (key) DO UPDATE
+          SET value      = GREATEST(sync_state.value::BIGINT, $1::BIGINT)::TEXT,
+              updated_at = NOW()
+      `, [blockNumber.toString()]);
+    }
 
     await client.query("COMMIT");
     console.log(`✅ DramaRegistered: drama=${dramaId} → confirmed`);
@@ -170,14 +183,10 @@ async function getLastProcessedBlock(): Promise<number | null> {
   return rows[0] ? parseInt(rows[0].value, 10) : null;
 }
 
-async function catchUpEvents(contract: ethers.Contract): Promise<void> {
+export async function catchUpEvents(contract: ethers.Contract): Promise<void> {
   const lastBlock = await getLastProcessedBlock();
-  if (lastBlock === null) {
-    console.log("⚡ catch-up: 이전 체크포인트 없음 — 건너뜀");
-    return;
-  }
+  const fromBlock = lastBlock !== null ? lastBlock + 1 : "earliest";
 
-  const fromBlock = lastBlock + 1;
   console.log(`⚡ catch-up: 블록 ${fromBlock}부터 RatingSubmitted 재처리 중...`);
 
   try {
@@ -222,8 +231,8 @@ function attachListeners(contract: ethers.Contract): void {
     }
   );
 
-  contract.on("DramaRegistered", (dramaId: bigint) => {
-    _handleDramaRegistered(Number(dramaId))
+  contract.on("DramaRegistered", (dramaId: bigint, event: ethers.ContractEventPayload) => {
+    _handleDramaRegistered(Number(dramaId), event.log.blockNumber)
       .catch((err) => console.error("DramaRegistered handler error:", err));
   });
 
@@ -293,6 +302,10 @@ function scheduleReconnect(): void {
       scheduleReconnect();
     }
   }, reconnectDelay);
+}
+
+export function getContract(): ethers.Contract | null {
+  return currentContract;
 }
 
 // ── Public entrypoint ────────────────────────────────────────────────────────

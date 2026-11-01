@@ -3,7 +3,7 @@ import { ethers } from "ethers";
 import { pool } from "../db/pool";
 
 const OWNER_ADDRESS = (process.env.OWNER_ADDRESS || "").toLowerCase();
-const MAX_CLOCK_SKEW = 300; // ±5 minutes
+const MAX_CLOCK_SKEW = 23 * 3600; // 23 hours — matches frontend TOKEN_TTL_MS
 
 export async function requireAdmin(
   req: Request,

@@ -99,6 +99,7 @@ router.get("/", async (req: Request, res: Response) => {
       FROM dramas d
       LEFT JOIN vote_cache vc ON d.id = vc.drama_id
       WHERE d.blockchain_status = 'confirmed' AND d.is_active = TRUE
+        AND ($1::text IS NULL OR d.ott_platform::text = $1)
     ),
     yesterday_ranks AS (
       SELECT drama_id, rank_position
@@ -112,7 +113,6 @@ router.get("/", async (req: Request, res: Response) => {
     LEFT JOIN yesterday_ranks yr ON r.id = yr.drama_id
     LEFT JOIN vote_votes vv ON r.id = vv.drama_id
                             AND LOWER(vv.voter_address) = $4
-    WHERE ($1::text IS NULL OR r.ott_platform::text = $1)
     ORDER BY ${orderClause}
     LIMIT $2 OFFSET $3
   `, [ott, pp, offset, voter]);
@@ -203,11 +203,13 @@ router.get("/:id", async (req: Request, res: Response) => {
     `SELECT star, count FROM rating_distribution WHERE drama_id = $1 ORDER BY star`,
     [id]
   );
-  const distribution: Record<string, number> = {
-    "1": 0, "2": 0, "3": 0, "4": 0, "5": 0,
-  };
+  const distribution: Record<string, number> = {};
+  for (let i = 1; i <= 10; i++) {
+    distribution[(i / 2).toFixed(1)] = 0;
+  }
   for (const row of distRows) {
-    distribution[String(row.star)] = Number(row.count);
+    const key = parseFloat(String(row.star)).toFixed(1);
+    distribution[key] = Number(row.count);
   }
 
   // Recent voters (max 10, newest first)

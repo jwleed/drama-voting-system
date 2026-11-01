@@ -8,3 +8,19 @@ blockchain/artifacts
 blockchain/typechain-types
 blockchain/deployment.json
 frontend/.next
+
+# Cloudflare local secrets & cache
+.dev.vars
+.wrangler/
+
+# Logs
+*.log
+
+# 실제 DB 비밀번호가 들어 있는 운영 스크립트
+/check-db.mjs
+/insert-votes.mjs
+/reset-sync.mjs
+/fix-missing-votes.mjs
+/fix-vote-cache.mjs
+/poll-now.mjs
+/reset-checkpoint.mjs

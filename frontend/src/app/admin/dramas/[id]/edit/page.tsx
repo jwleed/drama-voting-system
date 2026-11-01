@@ -1,5 +1,7 @@
 "use client";
 
+export const runtime = "edge";
+
 import { useEffect, useState, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
@@ -110,9 +112,12 @@ export default function EditDramaPage() {
       await updateDrama(authToken, original.id, payload);
       setEditStatus("success");
     } catch (e) {
-      setErrorMsg(
-        `저장 실패: ${e instanceof Error ? e.message : "알 수 없는 오류"}`
-      );
+      const msg = e instanceof Error ? e.message : "알 수 없는 오류";
+      if (msg === "Unauthorized" || msg.includes("401")) {
+        setErrorMsg("관리자 인증이 만료됐습니다. 페이지를 나갔다가 다시 시도해주세요.");
+      } else {
+        setErrorMsg(`저장 실패: ${msg}`);
+      }
       setEditStatus("error");
     }
   };

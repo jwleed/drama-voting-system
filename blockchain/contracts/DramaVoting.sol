@@ -15,7 +15,7 @@ contract DramaVoting {
 
     mapping(uint256 => Drama) public dramas;
     mapping(uint256 => bool) public isRegistered;
-    // 드라마 ID → 평가자 주소 → 별점(1~5). 0 = 미평가
+    // 드라마 ID → 평가자 주소 → 별점(1~10, 0.5점 단위). 0 = 미평가
     mapping(uint256 => mapping(address => uint8)) public starRating;
 
     event DramaRegistered(uint256 indexed dramaId);
@@ -43,7 +43,7 @@ contract DramaVoting {
         require(isRegistered[dramaId], "Drama not found");
         require(dramas[dramaId].active, "Drama not active");
         require(starRating[dramaId][msg.sender] == 0, "Already rated");
-        require(rating >= 1 && rating <= 5, "Invalid rating");
+        require(rating >= 1 && rating <= 10, "Invalid rating");
         starRating[dramaId][msg.sender] = rating;
         dramas[dramaId].ratingSum += rating;
         dramas[dramaId].ratingCount++;
